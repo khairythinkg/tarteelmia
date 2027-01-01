@@ -324,6 +324,16 @@
     .status-tag.pending { background: rgba(245,158,11,0.2); color: #fbbf24; }
 
     .hidden { display: none !important; }
+    footer {
+      text-align: center;
+      margin-top: 12px;
+      padding: 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    footer strong {
+      color: var(--accent);
+    }
   </style>
 </head>
 <body>
@@ -438,6 +448,10 @@
         </div>
       </div>
     </div>
+    <footer>
+      Dibangunkan oleh <strong>Khairymazalee Yusri Bin Jaafar (KJ)</strong><br>
+      GKMP Sains & Matematik • Maahad Tahfiz Ihya' Al-Ahmadi © 2027
+    </footer>
   </div>
 
   <!-- Elemen tersembunyi untuk snapshot bukti webcam -->
@@ -817,7 +831,8 @@
 
     function normalizeArabic(str) {
       return str
-        .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+        .replace(/\u0670/g, "ا")                                        // Tukar alif kecil (ٰ) kepada alif biasa (ا)
+        .replace(/[\u0610-\u061A\u064B-\u065F\u06D6-\u06ED\u0640]/g, "") // Buang baris & tanda lain (TANPA \u0670)
         .replace(/[أإآٱ]/g, "ا")
         .replace(/[ؤئء]/g, "ا")
         .replace(/ى/g, "ي")
