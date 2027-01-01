@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Guru Halaqah - Semakan Bacaan al-Quran MIA</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .container { width: 100%; max-width: 960px; }
+
+    header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    header h1 { font-size: 1.45rem; color: var(--accent); }
+    header p { font-size: 0.88rem; color: var(--muted); margin-top: 4px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    select, button {
+      font-family: inherit;
+      font-size: 0.92rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+    select { background: var(--bg); color: var(--text); min-width: 180px; }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      border: none;
+      transition: background 0.2s, transform 0.1s;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-secondary { background: #334155; color: #fff; }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-val { font-size: 1.4rem; font-weight: 700; color: var(--warn); }
+    .stat-val.green { color: var(--accent); }
+    .stat-label { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+    .rec-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .rec-card {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .rec-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .rec-name { font-size: 1.05rem; font-weight: 700; color: var(--text); }
+    .rec-meta { font-size: 0.84rem; color: var(--muted); margin-top: 4px; }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .badge.pending { background: rgba(245,158,11,0.2); color: #fbbf24; }
+    .badge.sah { background: rgba(16,185,129,0.2); color: #34d399; }
+    .badge.tolak { background: rgba(239,68,68,0.2); color: #f87171; }
+
+    .rec-details {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 12px 0;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      background: rgba(30,41,59,0.7);
+      padding: 10px 12px;
+      border-radius: 10px;
+    }
+
+    .media-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .media-row a {
+      color: #38bdf8;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: rgba(56,189,248,0.12);
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(56,189,248,0.3);
+    }
+    .media-row a:hover { background: rgba(56,189,248,0.22); }
+
+    .transcript {
+      font-size: 0.88rem;
+      color: var(--muted);
+      direction: rtl;
+      text-align: right;
+      background: #111827;
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .actions button { flex: 1; min-width: 120px; }
+
+    footer {
+      text-align: center;
+      margin-top: 12px;
+      padding: 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    footer strong { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Panel Guru Halaqah</h1>
+      <p>Semakan Audio & Pengesahan Bacaan al-Quran • Maahad Tahfiz Ihya' Al-Ahmadi</p>
+    </header>
+
+    <div class="card">
+      <div class="filter-bar">
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <select id="halaqahFilter" onchange="renderRecords()">
+            <option value="ALL">Semua Halaqah</option>
+          </select>
+          <select id="statusFilter" onchange="renderRecords()">
+            <option value="Menunggu">Menunggu Semakan</option>
+            <option value="Sah">Sudah Disahkan</option>
+            <option value="Tolak">Ditolak / Ulang</option>
+            <option value="ALL">Semua Status</option>
+          </select>
+        </div>
+        <button class="btn-secondary" onclick="muatData()">↻ Muat Semula</button>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-box">
+        <div class="stat-val" id="countPending">0</div>
+        <div class="stat-label">Menunggu</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val green" id="countSah">0</div>
+        <div class="stat-label">Sah</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="countTotal" style="color:#f8fafc;">0</div>
+        <div class="stat-label">Jumlah Rekod</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="statusMsg" style="font-size:0.9rem; color:var(--muted); margin-bottom:12px;">Memuatkan rekod bacaan...</div>
+      <div id="recordsList" class="rec-list"></div>
+    </div>
+
+    <footer>
+      Dibangunkan oleh <strong>Khairymazalee Yusri Bin Jaafar (KJ)</strong><br>
+      GKMP Sains & Matematik • Maahad Tahfiz Ihya' Al-Ahmadi © 2027
+    </footer>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwdn9U0vrMg11QFpnhSbe7T6X7xRuwtG5M42HBO4uK1wAQcNMRn5R_6CWL-4GjTbzc3/exec";
+    let allRecords = [];
+
+    window.addEventListener("DOMContentLoaded", () => {
+      muatData();
+    });
+
+    async function muatData() {
+      const msg = document.getElementById("statusMsg");
+      msg.textContent = "Memuatkan data terkini daripada Google Sheet...";
+      try {
+        const res = await fetch(`${SCRIPT_URL}?mode=guru`);
+        const data = await res.json();
+        if (data.status === "ok") {
+          allRecords = Array.isArray(data.records) ? data.records : (Array.isArray(data.recent) ? data.recent : []);
+          binaSenaraiHalaqah();
+          renderRecords();
+          msg.textContent = allRecords.length
+            ? `Sedia (${allRecords.length} rekod dimuatkan).`
+            : "Tiada rekod bacaan dijumpai.";
+        } else {
+          msg.textContent = "Gagal memuatkan data: " + (data.message || "Ralat tidak diketahui");
+        }
+      } catch (err) {
+        msg.textContent = "Ralat rangkaian semasa memuatkan rekod guru.";
+      }
+    }
+
+    function binaSenaraiHalaqah() {
+      const sel = document.getElementById("halaqahFilter");
+      const currentVal = sel.value || "ALL";
+      const unik = [...new Set(allRecords.map(r => (r.halaqah || "-").trim()).filter(Boolean))].sort();
+      sel.innerHTML = `<option value="ALL">Semua Halaqah</option>` +
+        unik.map(h => `<option value="${h}">${h}</option>`).join("");
+      if (unik.includes(currentVal) || currentVal === "ALL") {
+        sel.value = currentVal;
+      }
+    }
+
+    function renderRecords() {
+      const halaqahVal = document.getElementById("halaqahFilter").value;
+      const statusVal = document.getElementById("statusFilter").value;
+
+      const byHalaqah = halaqahVal === "ALL"
+        ? allRecords
+        : allRecords.filter(r => (r.halaqah || "-").trim() === halaqahVal);
+
+      const pendingCount = byHalaqah.filter(r => (r.status || "Menunggu").toLowerCase() === "menunggu").length;
+      const sahCount = byHalaqah.filter(r => (r.status || "").toLowerCase() === "sah").length;
+
+      document.getElementById("countPending").textContent = pendingCount;
+      document.getElementById("countSah").textContent = sahCount;
+      document.getElementById("countTotal").textContent = byHalaqah.length;
+
+      const filtered = statusVal === "ALL"
+        ? byHalaqah
+        : byHalaqah.filter(r => (r.status || "Menunggu").toLowerCase() === statusVal.toLowerCase());
+
+      const listEl = document.getElementById("recordsList");
+      if (!filtered.length) {
+        listEl.innerHTML = `<div style="text-align:center; color:var(--muted); padding:20px;">Tiada rekod bagi tapisan ini.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((r, idx) => {
+        const st = (r.status || "Menunggu").toLowerCase();
+        const badgeClass = st === "sah" ? "sah" : (st === "tolak" ? "tolak" : "pending");
+        const badgeText = st === "sah" ? "Sah" : (st === "tolak" ? "Ditolak" : "Menunggu");
+        const rowId = r.rowIndex || r.id || idx;
+        const audioLink = r.audioUrl
+          ? `<a href="${r.audioUrl}" target="_blank">🎧 Dengar Audio</a>`
+          : `<span style="font-size:0.82rem; color:var(--muted);">Tiada pautan audio</span>`;
+        const snapLink = r.snapshotUrl
+          ? `<a href="${r.snapshotUrl}" target="_blank">📸 Lihat Bukti Webcam</a>`
+          : "";
+
+        return `
+          <div class="rec-card" id="card-${rowId}">
+            <div class="rec-top">
+              <div>
+                <div class="rec-name">${r.nama || "-"}</div>
+                <div class="rec-meta">${r.kelas || "-"} • Halaqah: <strong>${r.halaqah || "-"}</strong> • ${r.tarikh || r.timestamp || ""}</div>
+              </div>
+              <span class="badge ${badgeClass}">${badgeText}</span>
+            </div>
+
+            <div class="rec-details">
+              <span><strong>Surah:</strong> ${r.halaman || "-"}</span>
+              <span><strong>Skor:</strong> ${r.skor ?? 0}%</span>
+              <span><strong>Point:</strong> +${Number(r.point || 0).toLocaleString()}</span>
+              ${r.hintCount !== undefined ? `<span><strong>Intai:</strong> ${r.hintCount}</span>` : ""}
+              ${r.skipCount !== undefined ? `<span><strong>Langkau:</strong> ${r.skipCount}</span>` : ""}
+            </div>
+
+            <div class="media-row">
+              ${audioLink}
+              ${snapLink}
+            </div>
+
+            ${r.transkrip ? `<div class="transcript">${r.transkrip}</div>` : ""}
+
+            <div class="actions">
+              <button class="btn-primary" onclick="kemaskiniStatus(${rowId}, 'Sah', this)" ${st === "sah" ? "disabled" : ""}>
+                ✅ Sah Bacaan
+              </button>
+              <button class="btn-danger" onclick="kemaskiniStatus(${rowId}, 'Tolak', this)" ${st === "tolak" ? "disabled" : ""}>
+                ❌ Tolak / Ulang
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function kemaskiniStatus(rowId, statusBaru, btn) {
+      const msg = document.getElementById("statusMsg");
+      btn.disabled = true;
+      msg.textContent = `Mengemas kini status kepada "${statusBaru}"...`;
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "verify",
+            rowIndex: rowId,
+            status: statusBaru
+          })
+        });
+        const result = await res.json();
+        if (result.status === "ok") {
+          const item = allRecords.find(r => (r.rowIndex || r.id) === rowId);
+          if (item) item.status = statusBaru;
+          renderRecords();
+          msg.textContent = `✅ Rekod berjaya dikemas kini kepada "${statusBaru}".`;
+        } else {
+          btn.disabled = false;
+          msg.textContent = "Gagal kemas kini: " + (result.message || "Sila pastikan Code.gs menyokong action: 'verify'.");
+        }
+      } catch (err) {
+        btn.disabled = false;
+        msg.textContent = "Ralat rangkaian semasa mengemas kini status.";
+      }
+    }
+  </script>
+</body>
+</html>
