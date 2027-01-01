@@ -132,6 +132,17 @@
       border-color: #f59e0b;
     }
 
+    .resume-banner {
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #34d399;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
     .quran-box {
       direction: rtl;
       text-align: center;
@@ -263,13 +274,22 @@
       font-weight: 700;
       color: var(--warn);
       margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .slide-indicator {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 400;
+      margin-left: 8px;
     }
     .board-list {
-      max-height: 300px;
-      overflow-y: auto;
+      min-height: 280px;
       display: flex;
       flex-direction: column;
       gap: 8px;
+      transition: opacity 0.3s ease;
     }
     .board-item {
       background: #0b1220;
@@ -355,6 +375,8 @@
         </button>
       </div>
 
+      <div id="resumeBanner" class="resume-banner hidden"></div>
+
       <p id="hintNote" style="font-size:0.82rem; color:#fbbf24; text-align:center; margin-bottom:4px;">
         1 huruf = 1 point (ulangan surah sudah lulus: 20% point). Tekan perkataan untuk audio Qari.
       </p>
@@ -386,7 +408,7 @@
         <button id="btnStart" class="btn-primary" onclick="mulaBaca()">▶ Mula Baca & Rakam</button>
         <button id="btnStop" class="btn-danger" onclick="tamatBaca()" disabled>■ Selesai & Hantar</button>
         <button id="btnSkip" class="btn-warn" onclick="langkauPerkataan()" disabled>⏭ Langkau</button>
-        <button id="btnResetText" class="btn-secondary" onclick="resetAyat()">↺ Ulang Semula</button>
+        <button id="btnResetText" class="btn-secondary" onclick="resetAyat(true)">↺ Ulang Semula</button>
       </div>
 
       <div id="statusMsg"></div>
@@ -397,7 +419,8 @@
       <div class="board-grid">
         <div>
           <div class="board-title">
-            🏆 Papan Pendahulu Tahunan (<span id="boardYear">2027</span>) — Disahkan Guru
+            <span>🏆 Papan Pendahulu (<span id="boardYear">2027</span>)</span>
+            <span id="lbSlideTag" class="slide-indicator"></span>
           </div>
           <div id="leaderboardList" class="board-list">
             <div style="color:var(--muted); font-size:0.85rem;">Memuatkan data...</div>
@@ -406,7 +429,8 @@
 
         <div>
           <div class="board-title" style="color: var(--accent);">
-            🕒 Penghantaran Terkini
+            <span>🕒 Penghantaran Terkini</span>
+            <span id="recentSlideTag" class="slide-indicator"></span>
           </div>
           <div id="recentList" class="board-list">
             <div style="color:var(--muted); font-size:0.85rem;">Memuatkan data...</div>
@@ -424,7 +448,15 @@
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwdn9U0vrMg11QFpnhSbe7T6X7xRuwtG5M42HBO4uK1wAQcNMRn5R_6CWL-4GjTbzc3/exec";
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-    // Senarai Penuh 114 Surah
+    const ITEMS_PER_SLIDE = 5;
+    const SLIDE_INTERVAL_MS = 15000;
+
+    let leaderboardData = [];
+    let recentData = [];
+    let lbSlideIndex = 0;
+    let recentSlideIndex = 0;
+    let syncTimer = null;
+
     const SURAH_LIST = [
       "Al-Fatihah","Al-Baqarah","Ali 'Imran","An-Nisa'","Al-Ma'idah","Al-An'am","Al-A'raf","Al-Anfal","At-Tawbah","Yunus",
       "Hud","Yusuf","Ar-Ra'd","Ibrahim","Al-Hijr","An-Nahl","Al-Isra'","Al-Kahf","Maryam","Taha",
@@ -443,6 +475,9 @@
     let AYAHS = [];
     let pelajarMap = {};
     let passedSurahsMap = {};
+    let resumeMap = {}; // Sambung Tilawah: { namaPelajar: { surahNum: lastIndex } }
+    let resumeStartIndex = 0; // Titik mula sesi ini (untuk kira point perkataan baharu sahaja)
+
     let currentStudent = null;
     let targetWords = [];
     let targetRawWords = [];
@@ -468,7 +503,8 @@
     window.addEventListener("DOMContentLoaded", () => {
       binaDropdownSurah();
       muatSurahTerpilih();
-      muatDataKiosk();
+      muatDataKiosk(false);
+      mulakanAutoSyncDanSlide();
 
       const nfcInput = document.getElementById("nfcInput");
       nfcInput.addEventListener("keydown", (e) => {
@@ -488,14 +524,42 @@
       });
     });
 
+    function mulakanAutoSyncDanSlide() {
+      if (syncTimer) clearInterval(syncTimer);
+
+      syncTimer = setInterval(() => {
+        if (leaderboardData.length > ITEMS_PER_SLIDE) {
+          const totalLbSlides = Math.ceil(leaderboardData.length / ITEMS_PER_SLIDE);
+          lbSlideIndex = (lbSlideIndex + 1) % totalLbSlides;
+          renderLeaderboardSlide();
+        }
+
+        if (recentData.length > ITEMS_PER_SLIDE) {
+          const totalRecSlides = Math.ceil(recentData.length / ITEMS_PER_SLIDE);
+          recentSlideIndex = (recentSlideIndex + 1) % totalRecSlides;
+          renderRecentSlide();
+        }
+
+        if (!isRecording) {
+          muatDataKiosk(true);
+        }
+      }, SLIDE_INTERVAL_MS);
+    }
+
     function binaDropdownSurah() {
       const sel = document.getElementById("surahSelect");
       const currentVal = sel.value || "1";
       const passed = (currentStudent && passedSurahsMap[currentStudent.nama]) ? passedSurahsMap[currentStudent.nama] : {};
+      const resumed = (currentStudent && resumeMap[currentStudent.nama]) ? resumeMap[currentStudent.nama] : {};
 
       sel.innerHTML = SURAH_LIST.map((nama, i) => {
         const num = String(i + 1);
-        const tag = passed[num] ? " — ✅ Lulus" : "";
+        let tag = "";
+        if (passed[num]) {
+          tag = " — ✅ Lulus";
+        } else if (resumed[num] && resumed[num] > 0) {
+          tag = ` — 🔖 Sambung (#${resumed[num]})`;
+        }
         return `<option value="${num}">${num}. ${nama}${tag}</option>`;
       }).join("");
       sel.value = currentVal;
@@ -503,6 +567,12 @@
 
     function isSurahSudahLulus(surahNum) {
       return !!(currentStudent && passedSurahsMap[currentStudent.nama] && passedSurahsMap[currentStudent.nama][String(surahNum)]);
+    }
+
+    function getSavedResumeIndex(surahNum) {
+      if (!currentStudent || isSurahSudahLulus(surahNum)) return 0;
+      const val = (resumeMap[currentStudent.nama] && resumeMap[currentStudent.nama][String(surahNum)]) || 0;
+      return val > 0 ? val : 0;
     }
 
     function kiraHurufArab(teks) {
@@ -553,7 +623,7 @@
       }
     }
 
-    async function muatDataKiosk() {
+    async function muatDataKiosk(isSilent = false) {
       const syncStatus = document.getElementById("syncStatus");
       const manualSelect = document.getElementById("manualSelect");
 
@@ -563,64 +633,107 @@
         if (data.status === "ok" && Array.isArray(data.pelajar)) {
           pelajarMap = {};
           passedSurahsMap = data.passedSurahs || {};
-          manualSelect.innerHTML = `<option value="">-- Atau pilih nama (Ujian) --</option>`;
-          data.pelajar.forEach(p => {
-            pelajarMap[p.uid] = p;
-            const opt = document.createElement("option");
-            opt.value = p.uid;
-            opt.textContent = `${p.nama} (${p.kelas}) — ${p.halaqah || "-"}`;
-            manualSelect.appendChild(opt);
-          });
-          syncStatus.textContent = `Sedia (${data.pelajar.length} rekod pelajar dimuatkan).`;
+          resumeMap = data.resumeMap || {};
+
+          if (!isSilent || manualSelect.options.length <= 1) {
+            const prevVal = manualSelect.value;
+            manualSelect.innerHTML = `<option value="">-- Atau pilih nama (Ujian) --</option>`;
+            data.pelajar.forEach(p => {
+              pelajarMap[p.uid] = p;
+              const opt = document.createElement("option");
+              opt.value = p.uid;
+              opt.textContent = `${p.nama} (${p.kelas}) — ${p.halaqah || "-"}`;
+              manualSelect.appendChild(opt);
+            });
+            if (prevVal) manualSelect.value = prevVal;
+          } else {
+            data.pelajar.forEach(p => { pelajarMap[p.uid] = p; });
+          }
+
+          if (!isSilent) {
+            syncStatus.textContent = `Sedia (${data.pelajar.length} rekod pelajar dimuatkan).`;
+          }
 
           if (data.tahun) document.getElementById("boardYear").textContent = data.tahun;
-          paparLeaderboard(data.leaderboard || []);
-          paparRecent(data.recent || []);
-        } else {
+
+          leaderboardData = data.leaderboard || [];
+          recentData = data.recent || [];
+
+          renderLeaderboardSlide();
+          renderRecentSlide();
+        } else if (!isSilent) {
           syncStatus.textContent = "Gagal memuatkan senarai pelajar.";
         }
       } catch (err) {
-        syncStatus.textContent = "Ralat rangkaian semasa memuatkan data kiosk.";
+        if (!isSilent) {
+          syncStatus.textContent = "Ralat rangkaian semasa memuatkan data kiosk.";
+        }
       }
     }
 
-    function paparLeaderboard(list) {
+    function renderLeaderboardSlide() {
       const el = document.getElementById("leaderboardList");
-      if (!list.length) {
+      const tagEl = document.getElementById("lbSlideTag");
+      if (!leaderboardData.length) {
         el.innerHTML = `<div style="color:var(--muted); font-size:0.85rem;">Belum ada rekod yang disahkan guru tahun ini.</div>`;
+        if (tagEl) tagEl.textContent = "";
         return;
       }
-      el.innerHTML = list.map((item, idx) => `
-        <div class="board-item">
-          <div>
-            <div class="name">${idx + 1}. ${item.nama}</div>
-            <div class="sub">${item.kelas} • ${item.halaqah || "-"} (${item.sesi} sesi)</div>
-          </div>
-          <div class="point-pill">${item.totalPoint.toLocaleString()} pt</div>
-        </div>
-      `).join("");
-    }
 
-    function paparRecent(list) {
-      const el = document.getElementById("recentList");
-      if (!list.length) {
-        el.innerHTML = `<div style="color:var(--muted); font-size:0.85rem;">Belum ada penghantaran lagi.</div>`;
-        return;
-      }
-      el.innerHTML = list.map(item => {
-        const isSah = (item.status || "").toLowerCase() === "sah";
-        const tagClass = isSah ? "sah" : "pending";
-        const tagText = isSah ? "Sah" : "Menunggu";
-        return `
+      const totalSlides = Math.ceil(leaderboardData.length / ITEMS_PER_SLIDE);
+      if (lbSlideIndex >= totalSlides) lbSlideIndex = 0;
+      const start = lbSlideIndex * ITEMS_PER_SLIDE;
+      const slice = leaderboardData.slice(start, start + ITEMS_PER_SLIDE);
+      if (tagEl) tagEl.textContent = totalSlides > 1 ? `Slide ${lbSlideIndex + 1}/${totalSlides}` : "";
+
+      el.style.opacity = "0";
+      setTimeout(() => {
+        el.innerHTML = slice.map((item, i) => `
           <div class="board-item">
             <div>
-              <div class="name">${item.nama} <span class="status-tag ${tagClass}">${tagText}</span></div>
-              <div class="sub">${item.halaqah || "-"} • ${item.halaman} (${item.skor}%)</div>
+              <div class="name">${start + i + 1}. ${item.nama}</div>
+              <div class="sub">${item.kelas} • ${item.halaqah || "-"} (${item.sesi} sesi)</div>
             </div>
-            <div class="point-pill">+${item.point.toLocaleString()} pt</div>
+            <div class="point-pill">${item.totalPoint.toLocaleString()} pt</div>
           </div>
-        `;
-      }).join("");
+        `).join("");
+        el.style.opacity = "1";
+      }, 150);
+    }
+
+    function renderRecentSlide() {
+      const el = document.getElementById("recentList");
+      const tagEl = document.getElementById("recentSlideTag");
+      if (!recentData.length) {
+        el.innerHTML = `<div style="color:var(--muted); font-size:0.85rem;">Belum ada penghantaran lagi.</div>`;
+        if (tagEl) tagEl.textContent = "";
+        return;
+      }
+
+      const totalSlides = Math.ceil(recentData.length / ITEMS_PER_SLIDE);
+      if (recentSlideIndex >= totalSlides) recentSlideIndex = 0;
+      const start = recentSlideIndex * ITEMS_PER_SLIDE;
+      const slice = recentData.slice(start, start + ITEMS_PER_SLIDE);
+      if (tagEl) tagEl.textContent = totalSlides > 1 ? `Slide ${recentSlideIndex + 1}/${totalSlides}` : "";
+
+      el.style.opacity = "0";
+      setTimeout(() => {
+        el.innerHTML = slice.map(item => {
+          const isSah = (item.status || "").toLowerCase() === "sah";
+          const tagClass = isSah ? "sah" : "pending";
+          const tagText = isSah ? "Sah" : "Menunggu";
+          return `
+            <div class="board-item">
+              <div>
+                <div class="name">${item.nama} <span class="status-tag ${tagClass}">${tagText}</span></div>
+                <div class="sub">${item.halaqah || "-"} • ${item.halaman} (${item.skor}%)</div>
+              </div>
+              <div class="point-pill">+${item.point.toLocaleString()} pt</div>
+            </div>
+          `;
+        }).join("");
+        el.style.opacity = "1";
+      }, 150);
     }
 
     function prosesUid(uid) {
@@ -636,7 +749,7 @@
       document.getElementById("scanScreen").classList.add("hidden");
       document.getElementById("readScreen").classList.remove("hidden");
       binaDropdownSurah();
-      resetAyat();
+      resetAyat(false);
     }
 
     function pilihManual() {
@@ -651,7 +764,7 @@
       document.getElementById("scanScreen").classList.remove("hidden");
       document.getElementById("statusMsg").textContent = "";
       document.getElementById("nfcInput").focus();
-      muatDataKiosk();
+      muatDataKiosk(true);
     }
 
     function togolModHafazan() {
@@ -767,21 +880,42 @@
         container.appendChild(row);
       });
 
-      kemaskiniSkor();
+      resetAyat(false);
     }
 
-    function resetAyat() {
-      matchedFlags = matchedFlags.map(() => false);
-      currentIndex = 0;
+    function resetAyat(forceFromStart = false) {
+      const surahNum = document.getElementById("surahSelect").value || "1";
+      const banner = document.getElementById("resumeBanner");
+
+      const savedIdx = forceFromStart ? 0 : getSavedResumeIndex(surahNum);
+      resumeStartIndex = Math.min(savedIdx, targetWords.length);
+
+      matchedFlags = matchedFlags.map((_, i) => i < resumeStartIndex);
+      currentIndex = resumeStartIndex;
       hintCount = 0;
       skipCount = 0;
       snapshotBase64 = "";
+
       document.getElementById("statHint").textContent = "0";
       document.getElementById("statSkip").textContent = "0";
+
       for (let i = 0; i < targetWords.length; i++) {
         const el = document.getElementById(`qw-${i}`);
-        if (el) el.classList.remove("matched", "skipped", "peek");
+        if (!el) continue;
+        el.classList.remove("matched", "skipped", "peek");
+        if (i < resumeStartIndex) el.classList.add("matched");
       }
+
+      if (resumeStartIndex > 0 && resumeStartIndex < targetWords.length) {
+        banner.classList.remove("hidden");
+        banner.textContent = `🔖 Sambung Tilawah: Perkataan 1–${resumeStartIndex} telah direkodkan. Sila sambung dari perkataan #${resumeStartIndex + 1}.`;
+        const nextEl = document.getElementById(`qw-${resumeStartIndex}`);
+        if (nextEl) setTimeout(() => nextEl.scrollIntoView({ behavior: "smooth", block: "center" }), 200);
+      } else {
+        banner.classList.add("hidden");
+        banner.textContent = "";
+      }
+
       finalTranscript = "";
       document.getElementById("transcriptBox").textContent = "Teks bacaan yang didengar akan muncul di sini...";
       document.getElementById("statTimer").textContent = "00:00";
@@ -835,37 +969,40 @@
     }
 
     function kemaskiniSkor() {
-      let betul = 0;
-      let rawPoints = 0;
+      let betulKeseluruhan = 0;
+      let rawPointsSesi = 0;
+
       for (let i = 0; i < matchedFlags.length; i++) {
         if (matchedFlags[i]) {
-          betul++;
-          rawPoints += kiraHurufArab(targetRawWords[i]);
+          betulKeseluruhan++;
+          // Hanya kira point untuk perkataan baharu yang dibaca dalam sesi ini
+          if (i >= resumeStartIndex) {
+            rawPointsSesi += kiraHurufArab(targetRawWords[i]);
+          }
         }
       }
-      const jumlah = targetWords.length;
-      const peratus = jumlah ? Math.round((betul / jumlah) * 100) : 0;
 
-      // Had point ulangan: jika surah pernah lulus (>= 90%), dapat 20% point sahaja
+      const jumlah = targetWords.length;
+      const peratus = jumlah ? Math.round((betulKeseluruhan / jumlah) * 100) : 0;
+
       const surahNum = document.getElementById("surahSelect").value || "1";
       const sudahLulus = isSurahSudahLulus(surahNum);
-      const points = sudahLulus ? Math.round(rawPoints * 0.2) : rawPoints;
+      const points = sudahLulus ? Math.round(rawPointsSesi * 0.2) : rawPointsSesi;
 
-      document.getElementById("statMatched").textContent = `${betul} / ${jumlah}`;
+      document.getElementById("statMatched").textContent = `${betulKeseluruhan} / ${jumlah}`;
       document.getElementById("statScore").textContent = `${peratus}%`;
       document.getElementById("statPoints").textContent = points.toLocaleString();
       document.getElementById("labelPoints").textContent = sudahLulus ? "Point Ulangan (20%)" : "Point Sesi Ini";
 
-      return { betul, jumlah, peratus, points };
+      return { betul: betulKeseluruhan, jumlah, peratus, points };
     }
 
     async function mulaBaca() {
-      resetAyat();
+      resetAyat(false);
       const statusMsg = document.getElementById("statusMsg");
       statusMsg.style.color = "#f8fafc";
       statusMsg.textContent = "Memulakan mikrofon...";
 
-      // Tangkap bukti gambar webcam secara senyap jika dalam Mod Hafazan (desktop/Chromebook)
       if (!isMobile && modHafazan) {
         snapshotBase64 = await ambilSnapshotWebcam();
       }
@@ -1004,7 +1141,7 @@
         if (result.status === "ok") {
           statusMsg.style.color = "#10b981";
           statusMsg.textContent =
-            `✅ Dihantar (Menunggu Semakan Guru)! Skor: ${skorData.peratus}% | +${skorData.points} Point.`;
+            `✅ Dihantar (Menunggu Semakan Guru)! Kemajuan: ${skorData.peratus}% | +${skorData.points} Point.`;
           document.getElementById("recBadge").textContent = "Disimpan";
           document.getElementById("recBadge").className = "badge ok";
           setTimeout(() => resetKiosk(), 4000);
