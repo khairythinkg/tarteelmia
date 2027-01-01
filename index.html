@@ -966,8 +966,12 @@
         }
 
         const target = targetWords[currentIndex];
+        const targetNoAlif = target.replace(/ا/g, "");
+        const swNoAlif = sw.replace(/ا/g, "");
+
         const isMatch =
           target === sw ||
+          (targetNoAlif.length >= 2 && targetNoAlif === swNoAlif) ||
           (sw.length >= 2 && (target.includes(sw) || sw.includes(target)));
 
         if (isMatch) {
