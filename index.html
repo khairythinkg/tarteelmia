@@ -103,7 +103,6 @@
     .btn-secondary { background: #334155; color: #fff; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    /* Toolbar Surah & Mod Hafazan */
     .toolbar {
       display: flex;
       gap: 10px;
@@ -133,7 +132,6 @@
       border-color: #f59e0b;
     }
 
-    /* Paparan Ayat al-Quran (bersambung macam mushaf) */
     .quran-box {
       direction: rtl;
       text-align: center;
@@ -145,6 +143,8 @@
       border-radius: 14px;
       padding: 24px;
       margin: 12px 0;
+      max-height: 460px;
+      overflow-y: auto;
     }
 
     .bismillah-header {
@@ -249,7 +249,6 @@
       font-weight: 600;
     }
 
-    /* Panel Papan Pendahulu & Rekod Penghantaran */
     .board-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -264,9 +263,6 @@
       font-weight: 700;
       color: var(--warn);
       margin-bottom: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
     }
     .board-list {
       max-height: 300px;
@@ -298,6 +294,14 @@
       font-size: 0.82rem;
       white-space: nowrap;
     }
+    .status-tag {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 6px;
+      margin-left: 6px;
+    }
+    .status-tag.sah { background: rgba(16,185,129,0.2); color: #34d399; }
+    .status-tag.pending { background: rgba(245,158,11,0.2); color: #fbbf24; }
 
     .hidden { display: none !important; }
   </style>
@@ -306,7 +310,7 @@
   <div class="container">
     <header>
       <h1>Stesen Kiosk Bacaan al-Quran</h1>
-      <p>Maahad Tahfiz Ihya' Al-Ahmadi • Mod Tilawah & Hafazan (Juzuk 30) • Riwayat Hafs 'an 'Asim</p>
+      <p>Maahad Tahfiz Ihya' Al-Ahmadi • Riwayat Hafs 'an 'Asim (Tariq al-Shatibiyyah)</p>
     </header>
 
     <!-- SKRIN 1: IMBAS KAD NFC -->
@@ -343,46 +347,7 @@
       <div class="toolbar">
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <label for="surahSelect" style="font-size:0.9rem; color:var(--muted);">Surah:</label>
-          <select id="surahSelect" onchange="muatSurahTerpilih()">
-            <option value="1">1. Al-Fatihah (Halaman 10)</option>
-            <option value="78">78. An-Naba'</option>
-            <option value="79">79. An-Nazi'at</option>
-            <option value="80">80. 'Abasa</option>
-            <option value="81">81. At-Takwir</option>
-            <option value="82">82. Al-Infitar</option>
-            <option value="83">83. Al-Mutaffifin</option>
-            <option value="84">84. Al-Inshiqaq</option>
-            <option value="85">85. Al-Buruj</option>
-            <option value="86">86. At-Tariq</option>
-            <option value="87">87. Al-A'la</option>
-            <option value="88">88. Al-Ghashiyah</option>
-            <option value="89">89. Al-Fajr</option>
-            <option value="90">90. Al-Balad</option>
-            <option value="91">91. Ash-Shams</option>
-            <option value="92">92. Al-Layl</option>
-            <option value="93">93. Ad-Duha</option>
-            <option value="94">94. Ash-Sharh</option>
-            <option value="95">95. At-Tin</option>
-            <option value="96">96. Al-'Alaq</option>
-            <option value="97">97. Al-Qadr</option>
-            <option value="98">98. Al-Bayyinah</option>
-            <option value="99">99. Az-Zalzalah</option>
-            <option value="100">100. Al-'Adiyat</option>
-            <option value="101">101. Al-Qari'ah</option>
-            <option value="102">102. At-Takathur</option>
-            <option value="103">103. Al-'Asr</option>
-            <option value="104">104. Al-Humazah</option>
-            <option value="105">105. Al-Fil</option>
-            <option value="106">106. Quraysh</option>
-            <option value="107">107. Al-Ma'un</option>
-            <option value="108">108. Al-Kawthar</option>
-            <option value="109">109. Al-Kafirun</option>
-            <option value="110">110. An-Nasr</option>
-            <option value="111">111. Al-Masad</option>
-            <option value="112">112. Al-Ikhlas</option>
-            <option value="113">113. Al-Falaq</option>
-            <option value="114">114. An-Nas</option>
-          </select>
+          <select id="surahSelect" onchange="muatSurahTerpilih()" style="max-width: 280px;"></select>
         </div>
 
         <button id="btnHafazan" class="toggle-btn" onclick="togolModHafazan()">
@@ -391,7 +356,7 @@
       </div>
 
       <p id="hintNote" style="font-size:0.82rem; color:#fbbf24; text-align:center; margin-bottom:4px;">
-        Tip: Tekan mana-mana perkataan untuk dengar audio Qari sebenar (dan intai 2 saat dalam Mod Hafazan). 1 huruf = 1 point!
+        1 huruf = 1 point (ulangan surah sudah lulus: 20% point). Tekan perkataan untuk audio Qari.
       </p>
 
       <div class="quran-box" id="quranContainer"></div>
@@ -407,11 +372,11 @@
         </div>
         <div class="stat-item">
           <div class="stat-val gold" id="statPoints">0</div>
-          <div class="stat-label">Point Sesi Ini</div>
+          <div class="stat-label" id="labelPoints">Point Sesi Ini</div>
         </div>
         <div class="stat-item">
           <div class="stat-val" id="statTimer">00:00</div>
-          <div class="stat-label">Tempoh Rakaman</div>
+          <div class="stat-label">Intai: <span id="statHint">0</span> | Langkau: <span id="statSkip">0</span></div>
         </div>
       </div>
 
@@ -432,7 +397,7 @@
       <div class="board-grid">
         <div>
           <div class="board-title">
-            <span>🏆 Papan Pendahulu Tahunan (<span id="boardYear">2027</span>)</span>
+            🏆 Papan Pendahulu Tahunan (<span id="boardYear">2027</span>) — Disahkan Guru
           </div>
           <div id="leaderboardList" class="board-list">
             <div style="color:var(--muted); font-size:0.85rem;">Memuatkan data...</div>
@@ -441,7 +406,7 @@
 
         <div>
           <div class="board-title" style="color: var(--accent);">
-            <span>🕒 Penghantaran Terkini</span>
+            🕒 Penghantaran Terkini
           </div>
           <div id="recentList" class="board-list">
             <div style="color:var(--muted); font-size:0.85rem;">Memuatkan data...</div>
@@ -451,19 +416,43 @@
     </div>
   </div>
 
+  <!-- Elemen tersembunyi untuk snapshot bukti webcam -->
+  <video id="hiddenVideo" class="hidden" autoplay playsinline muted></video>
+  <canvas id="hiddenCanvas" class="hidden"></canvas>
+
   <script>
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwdn9U0vrMg11QFpnhSbe7T6X7xRuwtG5M42HBO4uK1wAQcNMRn5R_6CWL-4GjTbzc3/exec";
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
+    // Senarai Penuh 114 Surah
+    const SURAH_LIST = [
+      "Al-Fatihah","Al-Baqarah","Ali 'Imran","An-Nisa'","Al-Ma'idah","Al-An'am","Al-A'raf","Al-Anfal","At-Tawbah","Yunus",
+      "Hud","Yusuf","Ar-Ra'd","Ibrahim","Al-Hijr","An-Nahl","Al-Isra'","Al-Kahf","Maryam","Taha",
+      "Al-Anbiya'","Al-Hajj","Al-Mu'minun","An-Nur","Al-Furqan","Ash-Shu'ara'","An-Naml","Al-Qasas","Al-'Ankabut","Ar-Rum",
+      "Luqman","As-Sajdah","Al-Ahzab","Saba'","Fatir","Yasin","As-Saffat","Sad","Az-Zumar","Ghafir",
+      "Fussilat","Ash-Shura","Az-Zukhruf","Ad-Dukhan","Al-Jathiyah","Al-Ahqaf","Muhammad","Al-Fath","Al-Hujurat","Qaf",
+      "Adh-Dhariyat","At-Tur","An-Najm","Al-Qamar","Ar-Rahman","Al-Waqi'ah","Al-Hadid","Al-Mujadilah","Al-Hashr","Al-Mumtahanah",
+      "As-Saff","Al-Jumu'ah","Al-Munafiqun","At-Taghabun","At-Talaq","At-Tahrim","Al-Mulk","Al-Qalam","Al-Haqqah","Al-Ma'arij",
+      "Nuh","Al-Jinn","Al-Muzzammil","Al-Muddaththir","Al-Qiyamah","Al-Insan","Al-Mursalat","An-Naba'","An-Nazi'at","'Abasa",
+      "At-Takwir","Al-Infitar","Al-Mutaffifin","Al-Inshiqaq","Al-Buruj","At-Tariq","Al-A'la","Al-Ghashiyah","Al-Fajr","Al-Balad",
+      "Ash-Shams","Al-Layl","Ad-Duha","Ash-Sharh","At-Tin","Al-'Alaq","Al-Qadr","Al-Bayyinah","Az-Zalzalah","Al-'Adiyat",
+      "Al-Qari'ah","At-Takathur","Al-'Asr","Al-Humazah","Al-Fil","Quraysh","Al-Ma'un","Al-Kawthar","Al-Kafirun","An-Nasr",
+      "Al-Masad","Al-Ikhlas","Al-Falaq","An-Nas"
+    ];
+
     let AYAHS = [];
     let pelajarMap = {};
+    let passedSurahsMap = {};
     let currentStudent = null;
     let targetWords = [];
     let targetRawWords = [];
     let matchedFlags = [];
     let currentIndex = 0;
+    let hintCount = 0;
+    let skipCount = 0;
     let modHafazan = false;
-    let currentSurahLabel = "1. Al-Fatihah (Halaman 10)";
+    let currentSurahLabel = "1. Al-Fatihah";
+    let snapshotBase64 = "";
 
     let recognition = null;
     let mediaRecorder = null;
@@ -477,6 +466,7 @@
     const BISMILLAH_WORDS = ["بسم", "الله", "الرحمن", "الرحيم"];
 
     window.addEventListener("DOMContentLoaded", () => {
+      binaDropdownSurah();
       muatSurahTerpilih();
       muatDataKiosk();
 
@@ -498,6 +488,23 @@
       });
     });
 
+    function binaDropdownSurah() {
+      const sel = document.getElementById("surahSelect");
+      const currentVal = sel.value || "1";
+      const passed = (currentStudent && passedSurahsMap[currentStudent.nama]) ? passedSurahsMap[currentStudent.nama] : {};
+
+      sel.innerHTML = SURAH_LIST.map((nama, i) => {
+        const num = String(i + 1);
+        const tag = passed[num] ? " — ✅ Lulus" : "";
+        return `<option value="${num}">${num}. ${nama}${tag}</option>`;
+      }).join("");
+      sel.value = currentVal;
+    }
+
+    function isSurahSudahLulus(surahNum) {
+      return !!(currentStudent && passedSurahsMap[currentStudent.nama] && passedSurahsMap[currentStudent.nama][String(surahNum)]);
+    }
+
     function kiraHurufArab(teks) {
       const bersih = (teks || "").replace(/[^\u0621-\u064A]/g, "");
       return bersih.length;
@@ -508,9 +515,7 @@
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 
       if (audioUrl) {
-        const fullUrl = audioUrl.startsWith("http")
-          ? audioUrl
-          : `https://audio.qurancdn.com/${audioUrl}`;
+        const fullUrl = audioUrl.startsWith("http") ? audioUrl : `https://audio.qurancdn.com/${audioUrl}`;
         audioPemain.src = fullUrl;
         audioPemain.play().catch(() => sebutPerkataanFallback(fallbackText));
       } else {
@@ -529,6 +534,25 @@
       window.speechSynthesis.speak(utterance);
     }
 
+    async function ambilSnapshotWebcam() {
+      if (isMobile || !modHafazan || !navigator.mediaDevices?.getUserMedia) return "";
+      try {
+        const vStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
+        const video = document.getElementById("hiddenVideo");
+        const canvas = document.getElementById("hiddenCanvas");
+        video.srcObject = vStream;
+        await new Promise(resolve => setTimeout(resolve, 600));
+        canvas.width = 320;
+        canvas.height = 240;
+        canvas.getContext("2d").drawImage(video, 0, 0, 320, 240);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.65);
+        vStream.getTracks().forEach(t => t.stop());
+        return dataUrl.split(",")[1];
+      } catch (e) {
+        return "";
+      }
+    }
+
     async function muatDataKiosk() {
       const syncStatus = document.getElementById("syncStatus");
       const manualSelect = document.getElementById("manualSelect");
@@ -538,6 +562,7 @@
         const data = await res.json();
         if (data.status === "ok" && Array.isArray(data.pelajar)) {
           pelajarMap = {};
+          passedSurahsMap = data.passedSurahs || {};
           manualSelect.innerHTML = `<option value="">-- Atau pilih nama (Ujian) --</option>`;
           data.pelajar.forEach(p => {
             pelajarMap[p.uid] = p;
@@ -562,7 +587,7 @@
     function paparLeaderboard(list) {
       const el = document.getElementById("leaderboardList");
       if (!list.length) {
-        el.innerHTML = `<div style="color:var(--muted); font-size:0.85rem;">Belum ada rekod tahun ini.</div>`;
+        el.innerHTML = `<div style="color:var(--muted); font-size:0.85rem;">Belum ada rekod yang disahkan guru tahun ini.</div>`;
         return;
       }
       el.innerHTML = list.map((item, idx) => `
@@ -582,15 +607,20 @@
         el.innerHTML = `<div style="color:var(--muted); font-size:0.85rem;">Belum ada penghantaran lagi.</div>`;
         return;
       }
-      el.innerHTML = list.map(item => `
-        <div class="board-item">
-          <div>
-            <div class="name">${item.nama}</div>
-            <div class="sub">${item.halaqah || "-"} • ${item.halaman} (${item.skor}%)</div>
+      el.innerHTML = list.map(item => {
+        const isSah = (item.status || "").toLowerCase() === "sah";
+        const tagClass = isSah ? "sah" : "pending";
+        const tagText = isSah ? "Sah" : "Menunggu";
+        return `
+          <div class="board-item">
+            <div>
+              <div class="name">${item.nama} <span class="status-tag ${tagClass}">${tagText}</span></div>
+              <div class="sub">${item.halaqah || "-"} • ${item.halaman} (${item.skor}%)</div>
+            </div>
+            <div class="point-pill">+${item.point.toLocaleString()} pt</div>
           </div>
-          <div class="point-pill">+${item.point.toLocaleString()} pt</div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     function prosesUid(uid) {
@@ -605,6 +635,7 @@
         `Kelas: ${currentStudent.kelas} | Halaqah: ${currentStudent.halaqah || "-"}`;
       document.getElementById("scanScreen").classList.add("hidden");
       document.getElementById("readScreen").classList.remove("hidden");
+      binaDropdownSurah();
       resetAyat();
     }
 
@@ -620,7 +651,7 @@
       document.getElementById("scanScreen").classList.remove("hidden");
       document.getElementById("statusMsg").textContent = "";
       document.getElementById("nfcInput").focus();
-      muatDataKiosk(); // Segarkan papan pendahulu setiap kali kembali ke skrin imbas
+      muatDataKiosk();
     }
 
     function togolModHafazan() {
@@ -641,15 +672,15 @@
 
     async function muatSurahTerpilih() {
       const select = document.getElementById("surahSelect");
-      const surahNum = select.value;
-      currentSurahLabel = select.options[select.selectedIndex].text;
+      const surahNum = select.value || "1";
+      currentSurahLabel = `${surahNum}. ${SURAH_LIST[Number(surahNum) - 1] || ""}`;
 
       const container = document.getElementById("quranContainer");
       container.innerHTML = `<p style="font-family:Inter,sans-serif; font-size:1rem; color:#94a3b8;">Memuatkan ${currentSurahLabel}...</p>`;
 
       try {
         const res = await fetch(
-          `https://api.quran.com/api/v4/verses/by_chapter/${surahNum}?words=true&word_fields=text_uthmani,audio_url&per_page=100`
+          `https://api.quran.com/api/v4/verses/by_chapter/${surahNum}?words=true&word_fields=text_uthmani,audio_url&per_page=300`
         );
         const json = await res.json();
         if (json.verses && Array.isArray(json.verses)) {
@@ -691,10 +722,9 @@
       matchedFlags = [];
       currentIndex = 0;
 
-      const surahSelect = document.getElementById("surahSelect");
-      const surahNum = surahSelect ? surahSelect.value : "1";
+      const surahNum = document.getElementById("surahSelect").value || "1";
 
-      if (surahNum !== "1") {
+      if (surahNum !== "1" && surahNum !== "9") {
         const bisDiv = document.createElement("div");
         bisDiv.className = "bismillah-header";
         bisDiv.textContent = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
@@ -715,6 +745,8 @@
           span.addEventListener("click", () => {
             mainAudioPerkataan(wObj.audioUrl, wObj.text);
             if (modHafazan && !span.classList.contains("matched") && !span.classList.contains("skipped")) {
+              hintCount++;
+              document.getElementById("statHint").textContent = hintCount;
               span.classList.add("peek");
               setTimeout(() => span.classList.remove("peek"), 2000);
             }
@@ -741,6 +773,11 @@
     function resetAyat() {
       matchedFlags = matchedFlags.map(() => false);
       currentIndex = 0;
+      hintCount = 0;
+      skipCount = 0;
+      snapshotBase64 = "";
+      document.getElementById("statHint").textContent = "0";
+      document.getElementById("statSkip").textContent = "0";
       for (let i = 0; i < targetWords.length; i++) {
         const el = document.getElementById(`qw-${i}`);
         if (el) el.classList.remove("matched", "skipped", "peek");
@@ -759,6 +796,8 @@
         el.classList.add("skipped");
         el.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
+      skipCount++;
+      document.getElementById("statSkip").textContent = skipCount;
       currentIndex++;
       kemaskiniSkor();
     }
@@ -767,8 +806,7 @@
       const spokenWords = normalizeArabic(spokenText).split(" ").filter(Boolean);
       if (!spokenWords.length) return;
 
-      const surahSelect = document.getElementById("surahSelect");
-      const surahNum = surahSelect ? surahSelect.value : "1";
+      const surahNum = document.getElementById("surahSelect").value || "1";
 
       for (let wIdx = 0; wIdx < spokenWords.length; wIdx++) {
         const sw = spokenWords[wIdx];
@@ -798,18 +836,26 @@
 
     function kemaskiniSkor() {
       let betul = 0;
-      let points = 0;
+      let rawPoints = 0;
       for (let i = 0; i < matchedFlags.length; i++) {
         if (matchedFlags[i]) {
           betul++;
-          points += kiraHurufArab(targetRawWords[i]);
+          rawPoints += kiraHurufArab(targetRawWords[i]);
         }
       }
       const jumlah = targetWords.length;
       const peratus = jumlah ? Math.round((betul / jumlah) * 100) : 0;
+
+      // Had point ulangan: jika surah pernah lulus (>= 90%), dapat 20% point sahaja
+      const surahNum = document.getElementById("surahSelect").value || "1";
+      const sudahLulus = isSurahSudahLulus(surahNum);
+      const points = sudahLulus ? Math.round(rawPoints * 0.2) : rawPoints;
+
       document.getElementById("statMatched").textContent = `${betul} / ${jumlah}`;
       document.getElementById("statScore").textContent = `${peratus}%`;
       document.getElementById("statPoints").textContent = points.toLocaleString();
+      document.getElementById("labelPoints").textContent = sudahLulus ? "Point Ulangan (20%)" : "Point Sesi Ini";
+
       return { betul, jumlah, peratus, points };
     }
 
@@ -818,6 +864,11 @@
       const statusMsg = document.getElementById("statusMsg");
       statusMsg.style.color = "#f8fafc";
       statusMsg.textContent = "Memulakan mikrofon...";
+
+      // Tangkap bukti gambar webcam secara senyap jika dalam Mod Hafazan (desktop/Chromebook)
+      if (!isMobile && modHafazan) {
+        snapshotBase64 = await ambilSnapshotWebcam();
+      }
 
       try {
         if (!isMobile) {
@@ -864,7 +915,6 @@
             statusMsg.style.color = "#f59e0b";
             statusMsg.textContent = "Internet tidak stabil seketika — menyambung semula suara...";
           } else if (e.error === "no-speech") {
-            // Abaikan bila pelajar berhenti sekejap untuk bernafas
           } else {
             statusMsg.style.color = "#ef4444";
             statusMsg.textContent = "Ralat suara: " + e.error;
@@ -937,8 +987,11 @@
         betul: skorData.betul,
         jumlah: skorData.jumlah,
         point: skorData.points,
+        hintCount: hintCount,
+        skipCount: skipCount,
         transkrip: finalTranscript.trim(),
         audioBase64: base64Audio || "",
+        snapshotBase64: snapshotBase64 || "",
         mimeType: "audio/webm"
       };
 
@@ -951,7 +1004,7 @@
         if (result.status === "ok") {
           statusMsg.style.color = "#10b981";
           statusMsg.textContent =
-            `✅ Disimpan! Skor: ${skorData.peratus}% | +${skorData.points} Point. Kembali dalam 4 saat...`;
+            `✅ Dihantar (Menunggu Semakan Guru)! Skor: ${skorData.peratus}% | +${skorData.points} Point.`;
           document.getElementById("recBadge").textContent = "Disimpan";
           document.getElementById("recBadge").className = "badge ok";
           setTimeout(() => resetKiosk(), 4000);
@@ -969,7 +1022,7 @@
       if (!isRecording) return;
       const statusMsg = document.getElementById("statusMsg");
       statusMsg.style.color = "#f59e0b";
-      statusMsg.textContent = "Menghantar rekod & point ke Google Sheet...";
+      statusMsg.textContent = "Menghantar rekod, audio & bukti ke Google Sheet...";
 
       isRecording = false;
       clearInterval(timerInterval);
