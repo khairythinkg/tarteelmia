@@ -99,6 +99,7 @@
     .btn-primary { background: var(--accent); color: #fff; }
     .btn-primary:hover { background: var(--accent-hover); }
     .btn-danger { background: var(--danger); color: #fff; }
+    .btn-warn { background: var(--warn); color: #0f172a; }
     .btn-secondary { background: #334155; color: #fff; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
 
@@ -185,14 +186,18 @@
       color: #10b981;
       background: rgba(16,185,129,0.15);
     }
+    .q-word.skipped {
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.15);
+    }
     .ayah-num {
       font-size: 1.3rem;
       color: var(--warn);
       margin: 0 4px;
     }
 
-    /* Mod Hafazan + Fungsi Hint (tekan perkataan untuk intai & dengar sebutan) */
-    .quran-box.hafazan-mode .q-word:not(.matched):not(.peek) {
+    /* Mod Hafazan + Fungsi Hint (tekan perkataan untuk intai & dengar audio qari) */
+    .quran-box.hafazan-mode .q-word:not(.matched):not(.skipped):not(.peek) {
       color: transparent;
       background: rgba(148, 163, 184, 0.18);
       text-shadow: 0 0 12px rgba(203, 213, 225, 0.35);
@@ -340,7 +345,7 @@
       </div>
 
       <p id="hintNote" style="font-size:0.82rem; color:#fbbf24; text-align:center; margin-bottom:4px;">
-        Tip: Tekan mana-mana perkataan untuk dengar sebutannya (dan intai 2 saat dalam Mod Hafazan).
+        Tip: Tekan mana-mana perkataan untuk dengar sebutan audio Qari sebenar (dan intai 2 saat dalam Mod Hafazan).
       </p>
 
       <div class="quran-box" id="quranContainer"></div>
@@ -365,6 +370,7 @@
       <div class="controls">
         <button id="btnStart" class="btn-primary" onclick="mulaBaca()">▶ Mula Baca & Rakam</button>
         <button id="btnStop" class="btn-danger" onclick="tamatBaca()" disabled>■ Selesai & Hantar</button>
+        <button id="btnSkip" class="btn-warn" onclick="langkauPerkataan()" disabled>⏭ Langkau</button>
         <button id="btnResetText" class="btn-secondary" onclick="resetAyat()">↺ Ulang Semula</button>
       </div>
 
@@ -378,17 +384,7 @@
     // ============================================================
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwdn9U0vrMg11QFpnhSbe7T6X7xRuwtG5M42HBO4uK1wAQcNMRn5R_6CWL-4GjTbzc3/exec";
 
-    // Teks lalai Surah Al-Fatihah (Halaman 10)
-    let AYAHS = [
-      { num: 1, text: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ" },
-      { num: 2, text: "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ" },
-      { num: 3, text: "الرَّحْمَٰنِ الرَّحِيمِ" },
-      { num: 4, text: "مَالِكِ يَوْمِ الدِّينِ" },
-      { num: 5, text: "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ" },
-      { num: 6, text: "اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ" },
-      { num: 7, text: "صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ" }
-    ];
-
+    let AYAHS = [];
     let pelajarMap = {};
     let currentStudent = null;
     let targetWords = [];
@@ -405,11 +401,14 @@
     let timerInterval = null;
     let secondsElapsed = 0;
 
+    // Pemain audio Qari perkataan demi perkataan
+    const audioPemain = new Audio();
+
     // Senarai perkataan Bismillah yang diabaikan pada permulaan surah (selain Al-Fatihah)
     const BISMILLAH_WORDS = ["بسم", "الله", "الرحمن", "الرحيم"];
 
     window.addEventListener("DOMContentLoaded", () => {
-      binaPaparanAyat();
+      muatSurahTerpilih();
       muatPelajar();
 
       const nfcInput = document.getElementById("nfcInput");
@@ -430,20 +429,30 @@
       });
     });
 
-    // Fungsi Text-to-Speech untuk membacakan sebutan perkataan Arab
-    function sebutPerkataan(teks) {
+    // Main audio Qari sebenar daripada Quran.com CDN (dengan fallback TTS jika tiada)
+    function mainAudioPerkataan(audioUrl, fallbackText) {
+      audioPemain.pause();
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+
+      if (audioUrl) {
+        const fullUrl = audioUrl.startsWith("http")
+          ? audioUrl
+          : `https://audio.qurancdn.com/${audioUrl}`;
+        audioPemain.src = fullUrl;
+        audioPemain.play().catch(() => sebutPerkataanFallback(fallbackText));
+      } else {
+        sebutPerkataanFallback(fallbackText);
+      }
+    }
+
+    function sebutPerkataanFallback(teks) {
       if (!("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel(); // Hentikan sebutan sebelumnya jika masih berjalan
-
       const utterance = new SpeechSynthesisUtterance(teks);
-      utterance.lang = "ar-SA"; // Loghat Bahasa Arab
-      utterance.rate = 0.8;     // Perlahan sedikit supaya sebutan jelas
-      utterance.pitch = 1;
-
+      utterance.lang = "ar-SA";
+      utterance.rate = 0.8;
       const voices = window.speechSynthesis.getVoices();
       const arabicVoice = voices.find(v => v.lang && v.lang.startsWith("ar"));
       if (arabicVoice) utterance.voice = arabicVoice;
-
       window.speechSynthesis.speak(utterance);
     }
 
@@ -512,6 +521,7 @@
       }
     }
 
+    // Muat turun teks Uthmani + audio perkataan demi perkataan daripada Quran.com API v4
     async function muatSurahTerpilih() {
       const select = document.getElementById("surahSelect");
       const surahNum = select.value;
@@ -521,10 +531,20 @@
       container.innerHTML = `<p style="font-family:Inter,sans-serif; font-size:1rem; color:#94a3b8;">Memuatkan ${currentSurahLabel}...</p>`;
 
       try {
-        const res = await fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/quran-uthmani`);
+        const res = await fetch(
+          `https://api.quran.com/api/v4/verses/by_chapter/${surahNum}?words=true&word_fields=text_uthmani,audio_url&per_page=100`
+        );
         const json = await res.json();
-        if (json.code === 200 && json.data && json.data.ayahs) {
-          AYAHS = json.data.ayahs.map(a => ({ num: a.numberInSurah, text: a.text }));
+        if (json.verses && Array.isArray(json.verses)) {
+          AYAHS = json.verses.map(v => ({
+            num: v.verse_number,
+            words: v.words
+              .filter(w => w.char_type_name === "word")
+              .map(w => ({
+                text: w.text_uthmani,
+                audioUrl: w.audio_url || ""
+              }))
+          }));
           binaPaparanAyat();
         } else {
           container.innerHTML = `<p style="font-family:Inter,sans-serif; font-size:1rem; color:#ef4444;">Gagal memuatkan surah.</p>`;
@@ -534,10 +554,12 @@
       }
     }
 
+    // Normalisasi Arab dipertingkatkan (buang tatweel, alif khanjariyyah & seragamkan hamzah)
     function normalizeArabic(str) {
       return str
-        .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
+        .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
         .replace(/[أإآٱ]/g, "ا")
+        .replace(/[ؤئء]/g, "ا")
         .replace(/ى/g, "ي")
         .replace(/ة/g, "ه")
         .replace(/[^\u0621-\u064A\s]/g, "")
@@ -564,38 +586,27 @@
       }
 
       let idx = 0;
-      AYAHS.forEach((a, ayahIdx) => {
-        let text = a.text;
-
-        // Buang Bismillah dari permulaan ayat 1 (selain Al-Fatihah) supaya tidak berulang
-        if (ayahIdx === 0 && surahNum !== "1") {
-          const words = text.trim().split(/\s+/);
-          if (words.length >= 4 && normalizeArabic(words[0]).includes("بسم")) {
-            text = words.slice(4).join(" ");
-          }
-        }
-
+      AYAHS.forEach(a => {
         const row = document.createElement("div");
         row.className = "ayah-row";
 
-        text.split(" ").forEach(w => {
-          if (!w.trim()) return;
+        a.words.forEach(wObj => {
           const span = document.createElement("span");
           span.className = "q-word";
           span.id = `qw-${idx}`;
-          span.textContent = w;
+          span.textContent = wObj.text;
 
-          // Fungsi Hint + Sebutan Audio: tekan perkataan untuk dengar sebutan (& intai 2 saat dalam Mod Hafazan)
+          // Tekan perkataan untuk dengar audio Qari sebenar (& intai 2 saat dalam Mod Hafazan)
           span.addEventListener("click", () => {
-            sebutPerkataan(w);
-            if (modHafazan && !span.classList.contains("matched")) {
+            mainAudioPerkataan(wObj.audioUrl, wObj.text);
+            if (modHafazan && !span.classList.contains("matched") && !span.classList.contains("skipped")) {
               span.classList.add("peek");
               setTimeout(() => span.classList.remove("peek"), 2000);
             }
           });
 
           row.appendChild(span);
-          targetWords.push(normalizeArabic(w));
+          targetWords.push(normalizeArabic(wObj.text));
           matchedFlags.push(false);
           idx++;
         });
@@ -616,12 +627,24 @@
       currentIndex = 0;
       for (let i = 0; i < targetWords.length; i++) {
         const el = document.getElementById(`qw-${i}`);
-        if (el) el.classList.remove("matched", "peek");
+        if (el) el.classList.remove("matched", "skipped", "peek");
       }
       finalTranscript = "";
       document.getElementById("transcriptBox").textContent = "Teks bacaan yang didengar akan muncul di sini...";
       document.getElementById("statTimer").textContent = "00:00";
       document.getElementById("statusMsg").textContent = "";
+      kemaskiniSkor();
+    }
+
+    // Butang Langkau (jika enjin suara sukar tangkap sesuatu perkataan)
+    function langkauPerkataan() {
+      if (currentIndex >= targetWords.length) return;
+      const el = document.getElementById(`qw-${currentIndex}`);
+      if (el) {
+        el.classList.add("skipped");
+        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      currentIndex++;
       kemaskiniSkor();
     }
 
@@ -632,7 +655,6 @@
       const surahSelect = document.getElementById("surahSelect");
       const surahNum = surahSelect ? surahSelect.value : "1";
 
-      // Hanya semak perkataan semasa (currentIndex) — TIDAK boleh lompat ke ayat/perkataan lain
       for (let wIdx = 0; wIdx < spokenWords.length; wIdx++) {
         const sw = spokenWords[wIdx];
         if (currentIndex >= targetWords.length) break;
@@ -722,6 +744,7 @@
         document.getElementById("recBadge").className = "badge rec";
         document.getElementById("btnStart").disabled = true;
         document.getElementById("btnStop").disabled = false;
+        document.getElementById("btnSkip").disabled = false;
         document.getElementById("btnResetText").disabled = true;
         statusMsg.textContent = "Sila baca dengan jelas menghadap mikrofon...";
       } catch (err) {
@@ -742,6 +765,7 @@
       document.getElementById("recBadge").className = "badge";
       document.getElementById("btnStart").disabled = false;
       document.getElementById("btnStop").disabled = true;
+      document.getElementById("btnSkip").disabled = true;
       document.getElementById("btnResetText").disabled = false;
     }
 
@@ -803,6 +827,7 @@
       mediaRecorder.stop();
       document.getElementById("btnStart").disabled = false;
       document.getElementById("btnStop").disabled = true;
+      document.getElementById("btnSkip").disabled = true;
       document.getElementById("btnResetText").disabled = false;
     }
   </script>
