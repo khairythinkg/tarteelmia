@@ -133,7 +133,7 @@
       border-color: #f59e0b;
     }
 
-    /* Paparan Ayat al-Quran */
+    /* Paparan Ayat al-Quran (bersambung macam mushaf) */
     .quran-box {
       direction: rtl;
       text-align: center;
@@ -159,15 +159,10 @@
     }
 
     .ayah-row {
-      display: block;
-      margin-bottom: 14px;
-      padding-bottom: 10px;
-      border-bottom: 1px dashed rgba(51, 65, 85, 0.7);
-      text-align: center;
-    }
-    .ayah-row:last-child {
+      display: inline;
       border-bottom: none;
       margin-bottom: 0;
+      padding-bottom: 0;
     }
 
     .q-word {
@@ -193,7 +188,7 @@
     .ayah-num {
       font-size: 1.3rem;
       color: var(--warn);
-      margin: 0 4px;
+      margin: 0 6px;
     }
 
     /* Mod Hafazan + Fungsi Hint (tekan perkataan untuk intai & dengar audio qari) */
@@ -383,6 +378,9 @@
     // KONFIGURASI WEB APP GOOGLE APPS SCRIPT
     // ============================================================
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwdn9U0vrMg11QFpnhSbe7T6X7xRuwtG5M42HBO4uK1wAQcNMRn5R_6CWL-4GjTbzc3/exec";
+
+    // Kesan jika pengguna membuka melalui telefon pintar (elak rebutan mikrofon)
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
     let AYAHS = [];
     let pelajarMap = {};
@@ -577,7 +575,6 @@
       const surahSelect = document.getElementById("surahSelect");
       const surahNum = surahSelect ? surahSelect.value : "1";
 
-      // Jika bukan Surah Al-Fatihah (1), papar Bismillah di tengah & jangan sembunyikan
       if (surahNum !== "1") {
         const bisDiv = document.createElement("div");
         bisDiv.className = "bismillah-header";
@@ -587,7 +584,7 @@
 
       let idx = 0;
       AYAHS.forEach(a => {
-        const row = document.createElement("div");
+        const row = document.createElement("span");
         row.className = "ayah-row";
 
         a.words.forEach(wObj => {
@@ -596,7 +593,6 @@
           span.id = `qw-${idx}`;
           span.textContent = wObj.text;
 
-          // Tekan perkataan untuk dengar audio Qari sebenar (& intai 2 saat dalam Mod Hafazan)
           span.addEventListener("click", () => {
             mainAudioPerkataan(wObj.audioUrl, wObj.text);
             if (modHafazan && !span.classList.contains("matched") && !span.classList.contains("skipped")) {
@@ -636,7 +632,6 @@
       kemaskiniSkor();
     }
 
-    // Butang Langkau (jika enjin suara sukar tangkap sesuatu perkataan)
     function langkauPerkataan() {
       if (currentIndex >= targetWords.length) return;
       const el = document.getElementById(`qw-${currentIndex}`);
@@ -659,7 +654,6 @@
         const sw = spokenWords[wIdx];
         if (currentIndex >= targetWords.length) break;
 
-        // Abaikan bacaan Bismillah di awal surah (selain Al-Fatihah)
         if (surahNum !== "1" && currentIndex === 0 && BISMILLAH_WORDS.includes(sw)) {
           continue;
         }
@@ -698,38 +692,57 @@
       statusMsg.textContent = "Memulakan mikrofon...";
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        audioChunks = [];
-        mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
-        mediaRecorder.ondataavailable = (e) => {
-          if (e.data.size > 0) audioChunks.push(e.data);
-        };
-        mediaRecorder.start();
+        if (!isMobile) {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioChunks = [];
+          mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
+          mediaRecorder.ondataavailable = (e) => {
+            if (e.data.size > 0) audioChunks.push(e.data);
+          };
+          mediaRecorder.start();
+        } else {
+          mediaRecorder = null;
+        }
 
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (SpeechRecognition) {
-          recognition = new SpeechRecognition();
-          recognition.lang = "ar-SA";
-          recognition.continuous = true;
-          recognition.interimResults = true;
-
-          recognition.onresult = (event) => {
-            let interim = "";
-            for (let i = event.resultIndex; i < event.results.length; i++) {
-              const t = event.results[i][0].transcript;
-              if (event.results[i].isFinal) {
-                finalTranscript += " " + t;
-                padankanTeks(t);
-              } else {
-                interim += t;
-                padankanTeks(t);
-              }
-            }
-            document.getElementById("transcriptBox").textContent = (finalTranscript + " " + interim).trim();
-          };
-          recognition.onerror = (e) => console.warn("Speech error:", e.error);
-          recognition.start();
+        if (!SpeechRecognition) {
+          statusMsg.style.color = "#ef4444";
+          statusMsg.textContent = "Pelayar ini tidak menyokong pengecaman suara. Sila guna Google Chrome.";
+          return;
         }
+
+        recognition = new SpeechRecognition();
+        recognition.lang = "ar-SA";
+        recognition.continuous = true;
+        recognition.interimResults = true;
+
+        recognition.onresult = (event) => {
+          let interim = "";
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const t = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalTranscript += " " + t;
+              padankanTeks(t);
+            } else {
+              interim += t;
+              padankanTeks(t);
+            }
+          }
+          document.getElementById("transcriptBox").textContent = (finalTranscript + " " + interim).trim();
+        };
+
+        recognition.onerror = (e) => {
+          statusMsg.style.color = "#ef4444";
+          statusMsg.textContent = "Ralat suara: " + e.error;
+        };
+
+        recognition.onend = () => {
+          if (isRecording) {
+            try { recognition.start(); } catch (err) {}
+          }
+        };
+
+        recognition.start();
 
         isRecording = true;
         secondsElapsed = 0;
@@ -746,10 +759,12 @@
         document.getElementById("btnStop").disabled = false;
         document.getElementById("btnSkip").disabled = false;
         document.getElementById("btnResetText").disabled = true;
-        statusMsg.textContent = "Sila baca dengan jelas menghadap mikrofon...";
+        statusMsg.textContent = isMobile
+          ? "Mod Telefon: Sila baca dengan jelas menghadap mikrofon..."
+          : "Sila baca dengan jelas menghadap mikrofon...";
       } catch (err) {
         statusMsg.style.color = "#ef4444";
-        statusMsg.textContent = "Ralat mikrofon: Sila benarkan akses mikrofon pada pelayar.";
+        statusMsg.textContent = "Ralat mikrofon: " + err.message;
       }
     }
 
@@ -769,62 +784,71 @@
       document.getElementById("btnResetText").disabled = false;
     }
 
+    async function hantarKeSheet(base64Audio) {
+      const statusMsg = document.getElementById("statusMsg");
+      const skorData = kemaskiniSkor();
+
+      const payload = {
+        uid: currentStudent.uid,
+        nama: currentStudent.nama,
+        kelas: currentStudent.kelas,
+        halaman: `${currentSurahLabel} [${modHafazan ? "Hafazan" : "Tilawah"}]`,
+        skor: skorData.peratus,
+        betul: skorData.betul,
+        jumlah: skorData.jumlah,
+        transkrip: finalTranscript.trim(),
+        audioBase64: base64Audio || "",
+        mimeType: "audio/webm"
+      };
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+        if (result.status === "ok") {
+          statusMsg.style.color = "#10b981";
+          statusMsg.textContent = `✅ Berjaya disimpan! Skor: ${skorData.peratus}%. Kembali ke skrin imbas dalam 4 saat...`;
+          document.getElementById("recBadge").textContent = "Disimpan";
+          document.getElementById("recBadge").className = "badge ok";
+          setTimeout(() => resetKiosk(), 4000);
+        } else {
+          statusMsg.style.color = "#ef4444";
+          statusMsg.textContent = "Gagal simpan: " + result.message;
+        }
+      } catch (err) {
+        statusMsg.style.color = "#ef4444";
+        statusMsg.textContent = "Ralat menghantar data ke Google Sheet.";
+      }
+    }
+
     function tamatBaca() {
       if (!isRecording) return;
       const statusMsg = document.getElementById("statusMsg");
       statusMsg.style.color = "#f59e0b";
-      statusMsg.textContent = "Menghantar audio & rekod ke Google Drive...";
+      statusMsg.textContent = "Menghantar rekod ke Google Sheet...";
 
       isRecording = false;
       clearInterval(timerInterval);
       if (recognition) { try { recognition.stop(); } catch (e) {} }
 
-      mediaRecorder.onstop = async () => {
-        mediaRecorder.stream.getTracks().forEach(t => t.stop());
-        const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
-        const reader = new FileReader();
-        reader.readAsDataURL(audioBlob);
-        reader.onloadend = async () => {
-          const base64Audio = reader.result.split(",")[1];
-          const skorData = kemaskiniSkor();
-
-          const payload = {
-            uid: currentStudent.uid,
-            nama: currentStudent.nama,
-            kelas: currentStudent.kelas,
-            halaman: `${currentSurahLabel} [${modHafazan ? "Hafazan" : "Tilawah"}]`,
-            skor: skorData.peratus,
-            betul: skorData.betul,
-            jumlah: skorData.jumlah,
-            transkrip: finalTranscript.trim(),
-            audioBase64: base64Audio,
-            mimeType: "audio/webm"
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.onstop = () => {
+          mediaRecorder.stream.getTracks().forEach(t => t.stop());
+          const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
+          const reader = new FileReader();
+          reader.readAsDataURL(audioBlob);
+          reader.onloadend = () => {
+            const base64Audio = reader.result.split(",")[1];
+            hantarKeSheet(base64Audio);
           };
-
-          try {
-            const res = await fetch(SCRIPT_URL, {
-              method: "POST",
-              body: JSON.stringify(payload)
-            });
-            const result = await res.json();
-            if (result.status === "ok") {
-              statusMsg.style.color = "#10b981";
-              statusMsg.textContent = `✅ Berjaya disimpan! Skor: ${skorData.peratus}%. Kembali ke skrin imbas dalam 4 saat...`;
-              document.getElementById("recBadge").textContent = "Disimpan";
-              document.getElementById("recBadge").className = "badge ok";
-              setTimeout(() => resetKiosk(), 4000);
-            } else {
-              statusMsg.style.color = "#ef4444";
-              statusMsg.textContent = "Gagal simpan: " + result.message;
-            }
-          } catch (err) {
-            statusMsg.style.color = "#ef4444";
-            statusMsg.textContent = "Ralat menghantar data ke Google Sheet.";
-          }
         };
-      };
+        mediaRecorder.stop();
+      } else {
+        hantarKeSheet("");
+      }
 
-      mediaRecorder.stop();
       document.getElementById("btnStart").disabled = false;
       document.getElementById("btnStop").disabled = true;
       document.getElementById("btnSkip").disabled = true;
