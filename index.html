@@ -389,7 +389,7 @@
     let currentStudent = null;
     let targetWords = [];
     let matchedFlags = [];
-    let currentIndex = 0; // Penunjuk kedudukan perkataan semasa (tidak akan lompat tinggalkan perkataan)
+    let currentIndex = 0; // Kunci giliran 1 demi 1
     let modHafazan = false;
     let currentSurahLabel = "1. Al-Fatihah (Halaman 10)";
 
@@ -605,30 +605,28 @@
 
     function padankanTeks(spokenText) {
       const spokenWords = normalizeArabic(spokenText).split(" ").filter(Boolean);
-      const lookAhead = 3; // Tetingkap carian ke hadapan
+      if (!spokenWords.length) return;
 
-      spokenWords.forEach(sw => {
-        const end = Math.min(currentIndex + lookAhead, targetWords.length);
-        for (let i = currentIndex; i < end; i++) {
-          if (
-            !matchedFlags[i] &&
-            (targetWords[i] === sw ||
-              (sw.length >= 2 && (targetWords[i].includes(sw) || sw.includes(targetWords[i]))))
-          ) {
-            matchedFlags[i] = true;
-            const el = document.getElementById(`qw-${i}`);
-            if (el) {
-              el.classList.add("matched");
-              el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-            }
-            // Jangan lompat! Gerakkan penunjuk hanya melepasi perkataan yang sudah bertanda
-            while (currentIndex < targetWords.length && matchedFlags[currentIndex]) {
-              currentIndex++;
-            }
-            break;
+      // Hanya semak perkataan semasa (currentIndex) — TIDAK boleh lompat ke ayat/perkataan lain
+      for (let wIdx = 0; wIdx < spokenWords.length; wIdx++) {
+        const sw = spokenWords[wIdx];
+        if (currentIndex >= targetWords.length) break;
+
+        const target = targetWords[currentIndex];
+        const isMatch =
+          target === sw ||
+          (sw.length >= 2 && (target.includes(sw) || sw.includes(target)));
+
+        if (isMatch) {
+          matchedFlags[currentIndex] = true;
+          const el = document.getElementById(`qw-${currentIndex}`);
+          if (el) {
+            el.classList.add("matched");
+            el.scrollIntoView({ behavior: "smooth", block: "nearest" });
           }
+          currentIndex++;
         }
-      });
+      }
       kemaskiniSkor();
     }
 
