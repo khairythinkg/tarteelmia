@@ -145,6 +145,30 @@
       padding: 24px;
       margin: 12px 0;
     }
+
+    .bismillah-header {
+      text-align: center;
+      font-family: 'Amiri Quran', serif;
+      font-size: 2.3rem;
+      color: #f8fafc;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.8);
+      user-select: none;
+    }
+
+    .ayah-row {
+      display: block;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed rgba(51, 65, 85, 0.7);
+      text-align: center;
+    }
+    .ayah-row:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+    }
+
     .q-word {
       display: inline-block;
       margin: 0 5px;
@@ -365,6 +389,7 @@
     let currentStudent = null;
     let targetWords = [];
     let matchedFlags = [];
+    let currentIndex = 0; // Penunjuk kedudukan perkataan semasa (elak lompat ke ayat belakang)
     let modHafazan = false;
     let currentSurahLabel = "1. Al-Fatihah (Halaman 10)";
 
@@ -504,10 +529,35 @@
       container.innerHTML = "";
       targetWords = [];
       matchedFlags = [];
+      currentIndex = 0;
+
+      const surahSelect = document.getElementById("surahSelect");
+      const surahNum = surahSelect ? surahSelect.value : "1";
+
+      // Jika bukan Surah Al-Fatihah (1), papar Bismillah di tengah & jangan sembunyikan
+      if (surahNum !== "1") {
+        const bisDiv = document.createElement("div");
+        bisDiv.className = "bismillah-header";
+        bisDiv.textContent = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
+        container.appendChild(bisDiv);
+      }
 
       let idx = 0;
-      AYAHS.forEach(a => {
-        a.text.split(" ").forEach(w => {
+      AYAHS.forEach((a, ayahIdx) => {
+        let text = a.text;
+
+        // Buang Bismillah dari permulaan ayat 1 (selain Al-Fatihah) supaya tidak berulang
+        if (ayahIdx === 0 && surahNum !== "1") {
+          const words = text.trim().split(/\s+/);
+          if (words.length >= 4 && normalizeArabic(words[0]).includes("بسم")) {
+            text = words.slice(4).join(" ");
+          }
+        }
+
+        const row = document.createElement("div");
+        row.className = "ayah-row";
+
+        text.split(" ").forEach(w => {
           if (!w.trim()) return;
           const span = document.createElement("span");
           span.className = "q-word";
@@ -522,15 +572,18 @@
             }
           });
 
-          container.appendChild(span);
+          row.appendChild(span);
           targetWords.push(normalizeArabic(w));
           matchedFlags.push(false);
           idx++;
         });
+
         const num = document.createElement("span");
         num.className = "ayah-num";
         num.textContent = `﴿${a.num}﴾`;
-        container.appendChild(num);
+        row.appendChild(num);
+
+        container.appendChild(row);
       });
 
       kemaskiniSkor();
@@ -538,6 +591,7 @@
 
     function resetAyat() {
       matchedFlags = matchedFlags.map(() => false);
+      currentIndex = 0;
       for (let i = 0; i < targetWords.length; i++) {
         const el = document.getElementById(`qw-${i}`);
         if (el) el.classList.remove("matched", "peek");
@@ -551,12 +605,22 @@
 
     function padankanTeks(spokenText) {
       const spokenWords = normalizeArabic(spokenText).split(" ").filter(Boolean);
+
+      // Cari hanya dalam tetingkap 3 perkataan ke hadapan dari kedudukan semasa
+      // supaya tidak melompat ke ayat lain atau menghijaukan perkataan berulang
+      const lookAhead = 3;
+
       spokenWords.forEach(sw => {
-        for (let i = 0; i < targetWords.length; i++) {
+        const end = Math.min(currentIndex + lookAhead, targetWords.length);
+        for (let i = currentIndex; i < end; i++) {
           if (!matchedFlags[i] && (targetWords[i] === sw || (targetWords[i].includes(sw) && sw.length >= 3))) {
             matchedFlags[i] = true;
             const el = document.getElementById(`qw-${i}`);
-            if (el) el.classList.add("matched");
+            if (el) {
+              el.classList.add("matched");
+              el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
+            currentIndex = i + 1;
             break;
           }
         }
