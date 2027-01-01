@@ -401,6 +401,9 @@
     let timerInterval = null;
     let secondsElapsed = 0;
 
+    // Senarai perkataan Bismillah yang diabaikan pada permulaan surah (selain Al-Fatihah)
+    const BISMILLAH_WORDS = ["بسم", "الله", "الرحمن", "الرحيم"];
+
     window.addEventListener("DOMContentLoaded", () => {
       binaPaparanAyat();
       muatPelajar();
@@ -607,10 +610,18 @@
       const spokenWords = normalizeArabic(spokenText).split(" ").filter(Boolean);
       if (!spokenWords.length) return;
 
+      const surahSelect = document.getElementById("surahSelect");
+      const surahNum = surahSelect ? surahSelect.value : "1";
+
       // Hanya semak perkataan semasa (currentIndex) — TIDAK boleh lompat ke ayat/perkataan lain
       for (let wIdx = 0; wIdx < spokenWords.length; wIdx++) {
         const sw = spokenWords[wIdx];
         if (currentIndex >= targetWords.length) break;
+
+        // Abaikan bacaan Bismillah di awal surah (selain Al-Fatihah)
+        if (surahNum !== "1" && currentIndex === 0 && BISMILLAH_WORDS.includes(sw)) {
+          continue;
+        }
 
         const target = targetWords[currentIndex];
         const isMatch =
